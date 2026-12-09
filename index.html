@@ -1,0 +1,629 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阿聰師的芋頭酥｜有聲互動電子繪本</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:"Microsoft JhengHei",sans-serif;
+ background:#f6f1e7;
+ color:#654577;
+ text-align:center;
+}
+header{padding:20px 10px}
+h1{margin:5px;font-size:clamp(24px,4vw,38px)}
+h2{line-height:1.6}
+main{max-width:1200px;margin:auto;padding:12px}
+button{
+ font-family:inherit;
+ font-size:16px;
+ padding:12px 20px;
+ margin:5px;
+ border:1px solid #b69ac4;
+ border-radius:10px;
+ background:#fffdf6;
+ color:#704583;
+ cursor:pointer;
+}
+button:hover{background:#e8d9ef}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:#805095;color:white}
+.primary:hover{background:#694078}
+.book{
+ position:relative;
+ width:100%;
+ aspect-ratio:1649/928;
+ background:#e8edda;
+ border-radius:5px;
+ box-shadow:0 5px 20px #0002;
+ cursor:pointer;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ overflow:hidden;
+}
+.book img{
+ width:100%;
+ height:100%;
+ object-fit:contain;
+}
+.turn{animation:turn .4s ease}
+@keyframes turn{
+ from{opacity:.4;transform:perspective(1200px) rotateY(-7deg)}
+ to{opacity:1;transform:none}
+}
+.controls{margin:15px 0}
+.progress{
+ height:8px;
+ background:#ddd0e5;
+ border-radius:10px;
+ overflow:hidden;
+ margin:15px 0;
+}
+.progress span{
+ display:block;
+ height:100%;
+ background:#9565a8;
+ transition:width .3s;
+}
+.panel{
+ background:linear-gradient(#fff9e8dd,#e6edd5dd),
+ url("background.png") center/cover;
+ padding:35px 15px;
+ border-radius:15px;
+}
+.inner{
+ max-width:700px;
+ margin:auto;
+ padding:25px;
+ background:#fffdf3ed;
+ border-radius:15px;
+ box-shadow:0 3px 15px #0001;
+}
+.option{
+ display:block;
+ width:100%;
+ text-align:left;
+ margin:10px 0;
+ padding:15px;
+}
+.selected{background:#e4d4ed;border:2px solid #805095}
+.correct{background:#dcebd1;color:#416333}
+.wrong{background:#f4dcd7;color:#994e44}
+.hidden{display:none!important}
+.small{font-size:13px;color:#786b80}
+.medal{font-size:70px}
+#feedback{line-height:1.8;padding:12px}
+canvas{width:100%;max-width:450px;height:auto}
+input[type="text"],input[type="number"]{
+ padding:10px;
+ border:1px solid #bb9dc8;
+ border-radius:6px;
+ font-size:16px;
+ max-width:100%;
+}
+footer{padding:25px;font-size:13px;color:#786b80}
+.confetti{
+ position:fixed;
+ width:9px;height:15px;
+ top:-20px;
+ pointer-events:none;
+ animation:fall 2.8s linear forwards;
+}
+@keyframes fall{
+ to{transform:translateY(110vh) rotate(720deg)}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>阿聰師的芋頭酥</h1>
+<p>有聲電子繪本 × 食農教育 × 地方創生</p>
+</header>
+
+<main>
+
+<section id="reader">
+<div class="book" id="book" onclick="nextPage()">
+<img id="pageImage" src="page-01.png" alt="繪本封面">
+</div>
+
+<div class="progress">
+<span id="readProgress" style="width:10%"></span>
+</div>
+
+<div class="controls">
+<button id="previous" onclick="changePage(-1)">❮ 上一頁</button>
+<strong id="pageNumber">1 / 10</strong>
+<button id="next" onclick="nextPage()">下一頁 ❯</button>
+</div>
+
+<div class="controls">
+<button onclick="readPage()" class="primary">🔊 播放故事</button>
+<button onclick="pauseSpeech()">⏸ 暫停／繼續</button>
+<button onclick="stopSpeech()">■ 停止</button>
+<button onclick="fullScreen()">⛶ 全螢幕</button>
+</div>
+
+<label>
+<input type="checkbox" id="autoRead" checked>
+翻頁自動朗讀
+</label>
+
+<p class="small" id="readStatus">
+點擊圖片即可翻頁｜溫柔女聲朗讀
+</p>
+
+<button onclick="home()">回到封面</button>
+<button class="primary" onclick="welcomeQuiz()">開始閱讀闖關</button>
+</section>
+
+<section id="welcome" class="panel hidden">
+<div class="inner">
+<div class="medal">📚</div>
+<h2>芋頭小達人・闖關挑戰</h2>
+<p>小朋友，你記得阿聰師的故事嗎？</p>
+<p>一起挑戰8道趣味題目吧！</p>
+<div class="medal">🏆</div>
+<h3>全部答對即可成為芋頭小博士！</h3>
+<p>解鎖專屬電子徽章及文化館優惠。</p>
+<p class="small">本優惠為學校期末專題展示。</p>
+<button class="primary" onclick="startQuiz()">開始挑戰</button>
+<button onclick="show('reader')">返回繪本</button>
+</div>
+</section>
+
+<section id="quiz" class="panel hidden">
+<div class="inner">
+<h3 id="questionNumber"></h3>
+<div class="progress"><span id="quizProgress"></span></div>
+<button onclick="readQuestion()">🔊 朗讀題目</button>
+<h2 id="question"></h2>
+<div id="options"></div>
+<div id="feedback" aria-live="polite"></div>
+<button id="check" class="primary" onclick="checkAnswer()">確認答案</button>
+<button id="advance" class="primary hidden" onclick="nextQuestion()">下一關</button>
+<p id="currentScore"></p>
+</div>
+</section>
+
+<section id="result" class="panel hidden">
+<div class="inner">
+<div class="medal" id="resultIcon">🏆</div>
+<h2 id="resultTitle"></h2>
+<h1 id="resultScore"></h1>
+<p id="resultMessage"></p>
+
+<div id="reward" class="hidden">
+<canvas id="badge" width="1100" height="1375"></canvas>
+<p><button class="primary" onclick="downloadBadge()">⬇ 下載專屬徽章</button></p>
+<h3>芋頭文化館專屬優惠</h3>
+<h2>消費滿100元，折10元</h2>
+<p class="small">期末專題模擬優惠，非正式折價憑證。</p>
+
+<details>
+<summary>店員條碼核銷操作示範</summary>
+<p>請輸入徽章下方的條碼序號</p>
+<input type="text" id="couponInput" placeholder="優惠序號">
+<p>消費金額</p>
+<input type="number" id="amount" min="0" value="100">
+<p><button onclick="redeem()">確認核銷</button></p>
+<p id="redeemMessage" aria-live="polite"></p>
+<p class="small">僅模擬同一瀏覽器內的核銷紀錄。</p>
+</details>
+</div>
+
+<button class="primary" onclick="startQuiz()">重新挑戰</button>
+<button onclick="home()">回到繪本封面</button>
+</div>
+</section>
+
+</main>
+
+<footer>
+《阿聰師的芋頭酥》有聲互動電子繪本<br>
+閱讀家鄉故事・傳承創新精神・支持在地農業<br>
+學校期末專題展示
+</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+
+const stories=[
+"阿聰師的芋頭酥。",
+"阿聰師的芋頭酥。",
+"大甲媽祖廟的三角街巷口，飄出陣陣迷人香味！年輕的阿聰師正賣力的揉壓著麵糰，接著烤出祈求平安的收涎餅與喜餅。",
+"大甲溪水流過肥沃黑土與綠油油芋頭田，像躲在田裡的紫色寶石。農夫揮著汗水，開心的採收飽滿的芋頭。",
+"但在一九九八這一年，芋頭大豐收，產量過盛堆滿了田邊，農夫伯伯皺眉嘆氣，阿聰師決定想辦法幫忙。阿聰師嘗試將芋頭融入糕餅。",
+"在廚房裡，阿聰師將麵糰折了又折，擀了又擀，試了一遍又一遍，不願放棄。",
+"叮咚！出爐囉！一層又一層的酥皮，變成了紫色的玫瑰花瓣，咬一口香甜又鬆軟的芋頭酥誕生了。阿聰師說，做一塊餅，就能支持一塊田。",
+"阿聰師做的叫創造，他把芋頭變成糕餅，讓農產變地方產業，並且躍上國宴舞台贏得無數掌聲！成為首創臺灣第一顆芋頭酥特色伴手禮。",
+"小餅店變身大安芋頭文化館！小朋友戴著小廚師帽，一起動手體驗芋頭酥的樂趣。",
+"夕陽下的芋頭田邊，白髮的阿聰師笑著交出擀麵棍，對女兒說，佩娜，接著換妳寫出愛地球的新未來囉！"
+];
+
+let page=0;
+let started=false;
+let currentSpeech;
+
+function stopSpeech(){
+ if(window.speechSynthesis)window.speechSynthesis.cancel();
+}
+
+function speak(text){
+ if(!window.speechSynthesis){
+  alert("此瀏覽器不支援語音朗讀");
+  return;
+ }
+ stopSpeech();
+ currentSpeech=new SpeechSynthesisUtterance(text);
+ currentSpeech.lang="zh-TW";
+ currentSpeech.rate=0.85;
+ currentSpeech.pitch=1.08;
+ const voices=speechSynthesis.getVoices();
+ const voice=voices.find(v=>v.lang==="zh-TW"&&/female|Hsiao|曉|雅婷|Yating/i.test(v.name))
+ ||voices.find(v=>v.lang==="zh-TW")
+ ||voices.find(v=>v.lang.startsWith("zh"));
+ if(voice)currentSpeech.voice=voice;
+ speechSynthesis.speak(currentSpeech);
+}
+
+function pauseSpeech(){
+ if(!window.speechSynthesis)return;
+ if(speechSynthesis.paused)speechSynthesis.resume();
+ else if(speechSynthesis.speaking)speechSynthesis.pause();
+}
+
+function readPage(){
+ started=true;
+ speak(stories[page]);
+}
+
+function renderPage(){
+ const img=$("pageImage");
+ img.src="page-"+String(page+1).padStart(2,"0")+".png";
+ img.alt="繪本第"+(page+1)+"張圖稿";
+ $("pageNumber").textContent=(page+1)+" / 10";
+ $("readProgress").style.width=(page+1)*10+"%";
+ $("previous").disabled=page===0;
+ $("next").textContent=page===9?"開始闖關 ❯":"下一頁 ❯";
+ $("book").classList.remove("turn");
+ void $("book").offsetWidth;
+ $("book").classList.add("turn");
+}
+
+function changePage(n){
+ if(page+n>=10){welcomeQuiz();return;}
+ if(page+n<0)return;
+ stopSpeech();
+ page+=n;
+ renderPage();
+ if(started&&$("autoRead").checked)readPage();
+}
+
+function nextPage(){changePage(1)}
+
+function show(id){
+ stopSpeech();
+ ["reader","welcome","quiz","result"].forEach(x=>{
+  $(x).classList.toggle("hidden",x!==id);
+ });
+ window.scrollTo(0,0);
+}
+
+function home(){
+ page=0;
+ show("reader");
+ renderPage();
+}
+
+function fullScreen(){
+ if(document.fullscreenElement)document.exitFullscreen();
+ else if(document.documentElement.requestFullscreen)
+ document.documentElement.requestFullscreen();
+}
+
+document.addEventListener("keydown",e=>{
+ if($("reader").classList.contains("hidden"))return;
+ if(["INPUT","BUTTON"].includes(e.target.tagName))return;
+ if(e.key==="ArrowRight")changePage(1);
+ if(e.key==="ArrowLeft")changePage(-1);
+});
+
+let touchX=0;
+$("book").addEventListener("touchstart",e=>{
+ touchX=e.touches[0].clientX;
+},{passive:true});
+$("book").addEventListener("touchend",e=>{
+ const dx=e.changedTouches[0].clientX-touchX;
+ if(Math.abs(dx)>45){
+  e.preventDefault();
+  changePage(dx<0?1:-1);
+ }
+},{passive:false});
+
+function welcomeQuiz(){
+ show("welcome");
+ speak("小朋友，準備好接受挑戰了嗎？八道題目全部答對，就能成為芋頭小博士！");
+}
+
+const questions=[
+{
+ q:"年輕的阿聰師在哪裡製作傳統糕餅？",
+ o:["臺北老街","大甲媽祖廟附近","鹿港老街","臺南孔廟附近"],
+ a:[1],
+ e:"故事從大甲媽祖廟的三角街巷口開始。"
+},
+{
+ q:"1998年芋頭大豐收，農夫伯伯為什麼皺眉嘆氣？",
+ o:["收成太少","芋頭還沒成熟","芋頭太多，賣不出去","芋頭被大雨沖走"],
+ a:[2],
+ e:"芋頭供過於求，讓農夫面臨銷售困難。"
+},
+{
+ q:"阿聰師第一次嘗試製作芋頭酥就成功了。",
+ o:["是","否"],
+ a:[1],
+ e:"阿聰師試了一遍又一遍，不願放棄。"
+},
+{
+ q:"芋頭酥層層酥皮被形容成什麼？",
+ o:["紫色玫瑰花瓣","粉紅荷花花瓣","黃色向日葵花瓣","白色茉莉花瓣"],
+ a:[0],
+ e:"層層酥皮就像紫色的玫瑰花瓣。"
+},
+{
+ q:"做一塊餅，就能支持一塊田。這句話代表什麼？",
+ o:["用糕餅裝飾農田","做糕餅就不用種田","做糕餅只需要麵粉","利用在地農產，幫助農夫"],
+ a:[3],
+ e:"使用在地芋頭製作糕餅，可以支持農夫及家鄉產業。"
+},
+{
+ q:"小朋友可以在芋頭文化館親手體驗製作芋頭酥。",
+ o:["是","否"],
+ a:[0],
+ e:"小朋友可以一起體驗製作芋頭酥的樂趣。"
+},
+{
+ q:"故事最後，阿聰師把什麼交給女兒佩娜？",
+ o:["糕餅木模","擀麵棍","採收芋頭的工具","糕餅食譜"],
+ a:[1],
+ e:"擀麵棍象徵糕餅技藝與精神的傳承。"
+},
+{
+ q:"阿聰師的故事讓我們學到哪些精神？（可複選）",
+ o:["遇到困難不輕易放棄","關懷農夫與家鄉土地","遇到問題就交給別人","勇於創新並愛護地球"],
+ a:[0,1,3],
+ e:"堅持、關懷、創新及愛護地球，都是重要的精神。"
+}
+];
+
+let qi=0,score=0,selected=[],locked=false;
+
+function startQuiz(){
+ qi=0;
+ score=0;
+ show("quiz");
+ renderQuestion();
+}
+
+function renderQuestion(){
+ selected=[];
+ locked=false;
+ const item=questions[qi];
+ $("questionNumber").textContent="第 "+(qi+1)+" / 8 關";
+ $("quizProgress").style.width=(qi+1)/8*100+"%";
+ $("question").textContent=item.q;
+ $("options").innerHTML="";
+ $("feedback").textContent="";
+ $("check").disabled=true;
+ $("check").classList.remove("hidden");
+ $("advance").classList.add("hidden");
+ $("currentScore").textContent="已答對 "+score+" 題";
+ item.o.forEach((text,i)=>{
+  const b=document.createElement("button");
+  b.className="option";
+  b.textContent=text;
+  b.onclick=()=>{
+   if(locked)return;
+   if(item.a.length>1){
+    selected=selected.includes(i)?
+    selected.filter(x=>x!==i):[...selected,i];
+   }else selected=[i];
+   Array.from($("options").children).forEach((el,j)=>{
+    el.classList.toggle("selected",selected.includes(j));
+   });
+   $("check").disabled=selected.length===0;
+  };
+  $("options").appendChild(b);
+ });
+}
+
+function readQuestion(){
+ const item=questions[qi];
+ speak(item.q+"。"+item.o.map((x,i)=>"選項"+(i+1)+"，"+x).join("。"));
+}
+
+function checkAnswer(){
+ if(locked||!selected.length)return;
+ locked=true;
+ const item=questions[qi];
+ const ok=selected.length===item.a.length&&item.a.every(x=>selected.includes(x));
+ if(ok)score++;
+ Array.from($("options").children).forEach((b,i)=>{
+  b.disabled=true;
+  b.classList.toggle("correct",item.a.includes(i));
+  b.classList.toggle("wrong",selected.includes(i)&&!item.a.includes(i));
+ });
+ const message=(ok?"叮咚！你好棒，答對囉！":"沒關係，再接再厲！")+item.e;
+ $("feedback").textContent=message;
+ $("currentScore").textContent="已答對 "+score+" 題";
+ $("check").classList.add("hidden");
+ $("advance").classList.remove("hidden");
+ $("advance").textContent=qi===7?"查看成果":"下一關";
+ speak(message);
+}
+
+function nextQuestion(){
+ stopSpeech();
+ if(qi<7){qi++;renderQuestion();}
+ else finishQuiz();
+}
+
+let coupon="";
+let used=false;
+
+function loadCoupon(){
+ try{
+  coupon=localStorage.getItem("taroCoupon")||"";
+ }catch(e){}
+ if(!coupon){
+  coupon=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n%10).join("");
+  try{localStorage.setItem("taroCoupon",coupon)}catch(e){}
+ }
+ try{used=localStorage.getItem("used-"+coupon)==="yes"}catch(e){}
+}
+
+function celebrate(){
+ for(let i=0;i<60;i++){
+  const c=document.createElement("div");
+  c.className="confetti";
+  c.style.left=Math.random()*100+"vw";
+  c.style.background=["#d5ab4f","#9564ac","#83a363","#e5a8ac"][i%4];
+  c.style.animationDelay=Math.random()*.7+"s";
+  document.body.appendChild(c);
+  setTimeout(()=>c.remove(),4000);
+ }
+}
+
+function finishQuiz(){
+ show("result");
+ const name=score===8?"芋頭小博士":score>=6?"芋頭小達人":score>=4?"芋頭小廚師":"芋頭小種子";
+ $("resultTitle").textContent=name;
+ $("resultScore").textContent=score+" / 8";
+ $("resultIcon").textContent=score===8?"🏆":score>=6?"🏅":score>=4?"👨‍🍳":"🌱";
+ $("resultMessage").textContent=score===8?
+ "恭喜你全部答對！解鎖專屬榮譽徽章！":
+ "恭喜完成閱讀挑戰！繼續努力，就能成為芋頭小博士！";
+ $("reward").classList.toggle("hidden",score!==8);
+ if(score===8){
+  loadCoupon();
+  drawBadge();
+  celebrate();
+  speak("哇！你太棒了！恭喜你成為芋頭小博士！快下載你的專屬榮譽徽章吧！");
+ }else speak("恭喜你成為"+name+"！再接再厲喔！");
+}
+
+const patterns={
+ "0":"nnnwwnwnn","1":"wnnwnnnnw",
+ "2":"nnwwnnnnw","3":"wnwwnnnnn",
+ "4":"nnnwwnnnw","5":"wnnwwnnnn",
+ "6":"nnwwwnnnn","7":"nnnwnnwnw",
+ "8":"wnnwnnwnn","9":"nnwwnnwnn",
+ "*":"nwnnwnwnn"
+};
+
+function drawBarcode(ctx,code){
+ const x=270,y=970,w=560,h=145;
+ ctx.fillStyle="#fffdf4";
+ ctx.fillRect(x,y,w,h+65);
+ const p=Array.from("*"+code+"*",c=>patterns[c]);
+ const unit=2;
+ const total=(p.length*16+20)*unit;
+ let pos=x+(w-total)/2+10*unit;
+ ctx.fillStyle="#111";
+ p.forEach(pattern=>{
+  Array.from(pattern).forEach((v,i)=>{
+   const width=(v==="w"?3:1)*unit;
+   if(i%2===0)ctx.fillRect(pos,y+8,width,h-8);
+   pos+=width;
+  });
+  pos+=unit;
+ });
+ ctx.font="36px monospace";
+ ctx.textAlign="center";
+ ctx.fillText(code,550,y+h+48);
+}
+
+let badgeReady=false;
+function drawBadge(){
+ badgeReady=false;
+ const canvas=$("badge");
+ const ctx=canvas.getContext("2d");
+ const img=new Image();
+ function finish(){
+  drawBarcode(ctx,coupon);
+  ctx.fillStyle="#fff9e7";
+  ctx.fillRect(245,1305,610,45);
+  ctx.fillStyle="#805095";
+  ctx.font="26px sans-serif";
+  ctx.textAlign="center";
+  ctx.fillText("期末專題展示・非正式優惠憑證",550,1337);
+  badgeReady=true;
+ }
+ img.onload=()=>{
+  ctx.drawImage(img,0,0,1100,1375);
+  finish();
+ };
+ img.onerror=()=>{
+  ctx.fillStyle="#fff5df";
+  ctx.fillRect(0,0,1100,1375);
+  ctx.strokeStyle="#c6a351";
+  ctx.lineWidth=10;
+  ctx.strokeRect(25,25,1050,1325);
+  ctx.fillStyle="#805095";
+  ctx.textAlign="center";
+  ctx.font="bold 90px sans-serif";
+  ctx.fillText("芋頭小博士",550,330);
+  ctx.font="45px sans-serif";
+  ctx.fillText("閱讀闖關榮譽徽章",550,460);
+  ctx.fillText("恭喜八題全部答對！",550,580);
+  ctx.fillText("芋頭文化館專屬優惠",550,740);
+  ctx.font="bold 60px sans-serif";
+  ctx.fillText("滿100元折10元",550,850);
+  finish();
+ };
+ img.src="badge.png";
+}
+
+function downloadBadge(){
+ if(score!==8)return;
+ if(!badgeReady){alert("徽章尚未載入完成");return;}
+ const a=document.createElement("a");
+ a.href=$("badge").toDataURL("image/png");
+ a.download="芋頭小博士-"+coupon+".png";
+ a.click();
+}
+
+function redeem(){
+ const code=$("couponInput").value.trim();
+ const amount=Number($("amount").value);
+ if(code!==coupon||!coupon){
+  $("redeemMessage").textContent="查無此優惠序號";
+  return;
+ }
+ try{
+  used=used||localStorage.getItem("used-"+code)==="yes";
+ }catch(e){}
+ if(used){
+  $("redeemMessage").textContent="此條碼已核銷，不可重複使用！";
+  return;
+ }
+ if(!Number.isFinite(amount)||amount<100){
+  $("redeemMessage").textContent="消費未滿100元，不能使用優惠。";
+  return;
+ }
+ used=true;
+ try{localStorage.setItem("used-"+code,"yes")}catch(e){}
+ $("redeemMessage").textContent="模擬核銷成功！折抵10元，應付"+(amount-10)+"元。";
+}
+
+renderPage();
+</script>
+</body>
+</html>
